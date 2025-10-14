@@ -31,12 +31,12 @@ config = EmbeddingClassifierConfig(
     embedding_dim=3072,
     num_labels=len(np.unique(dataset['validation']['labels'])),
     hidden_dims=[3072, 1024, 512],
-    dropout=0.3
+    dropout=0.1
 )
 model = EmbeddingClassifier(config)
 
 # %%
-run_name = f"hdims_{'_'.join(map(str, config.hidden_dims))}_dropout_{config.dropout}"
+run_name = f"PCA_hdims_{'_'.join(map(str, config.hidden_dims))}_dropout_{config.dropout}"
 
 # %%
 wandb_project = "scLungClassification"
@@ -44,6 +44,25 @@ wandb.init(project=wandb_project, name=run_name)
 
 # %%
 early_stopping = EarlyStoppingCallback(early_stopping_patience=5)
+
+from sklearn.decomposition import PCA
+
+# Applica PCA ai dati di training
+pca = PCA(n_components=512, random_state=42)
+
+X_train = np.stack(dataset['train']['embedding'])
+X_val = np.stack(dataset['validation']['embedding'])
+X_test = np.stack(dataset['test']['embedding'])
+
+X_train_pca = pca.fit_transform(X_train)
+X_val_pca = pca.transform(X_val)
+X_test_pca = pca.transform(X_test)
+
+dataset['train'] = dataset['train'].remove_columns("embedding").add_column("embedding", list(X_train_pca))
+dataset['validation'] = dataset['validation'].remove_columns("embedding").add_column("embedding", list(X_val_pca))
+dataset['test'] = dataset['test'].remove_columns("embedding").add_column("embedding", list(X_test_pca))
+
+
 
 dataset["train"].set_format(type="torch")
 dataset["validation"].set_format(type="torch")
